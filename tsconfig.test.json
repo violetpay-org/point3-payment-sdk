@@ -1,0 +1,15 @@
+{
+  "//": "로더 소스와 테스트 타입 검사(npm run typecheck).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "rootDir": ".",
+    "noEmit": true,
+    "declaration": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["src", "test"]
+}

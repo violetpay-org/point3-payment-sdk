@@ -1,0 +1,17 @@
+{
+  "//": "ESM 빌드. 공개 타입 원본(types/standard.d.ts)을 ./standard.js로 가져오려고 rootDirs로 묶는다. dist에는 scripts/build.mjs가 전역 선언을 뺀 사본을 둔다.",
+  "compilerOptions": {
+    "target": "ES2018",
+    "module": "ES2020",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2020", "DOM"],
+    "strict": true,
+    "declaration": true,
+    "rootDir": "./src",
+    "rootDirs": ["./src", "./types"],
+    "outDir": "dist/esm",
+    "skipLibCheck": false,
+    "types": []
+  },
+  "include": ["src"]
+}
