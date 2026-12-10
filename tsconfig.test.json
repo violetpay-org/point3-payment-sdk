@@ -1,5 +1,5 @@
 {
-  "//": "로더 소스와 테스트 타입 검사(npm run typecheck).",
+  "//": "로더 소스와 테스트 타입 검사(npm run typecheck). allowJs는 계약 테스트가 scripts/check-types-sync.mjs의 주소 표를 import하기 위한 것이고, 스크립트 본문은 검사하지 않는다(checkJs 끔).",
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
@@ -9,6 +9,8 @@
     "noEmit": true,
     "declaration": false,
     "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": false,
     "types": []
   },
   "include": ["src", "test"]

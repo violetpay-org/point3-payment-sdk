@@ -11,7 +11,7 @@ npm ci
 npm run typecheck
 npm test
 npm run build
-npm run check:types-sync   # test 환경 /v3/standard.d.ts와 공개 타입이 같은지 확인
+npm run check:types-sync   # test 환경 /v3/standard.d.ts와 공개 타입이 같은지 확인(-- --env live면 live)
 npm run check:package      # npm pack 결과를 임시 소비자에 풀어 ESM·CJS·TypeScript로 불러 봄
 ```
 
@@ -158,7 +158,9 @@ npm view @point3/payment-sdk versions --json   # 읽기 전용
 
 - 위젯(`/v3/standard`) 쪽만 바뀌는 변경은 npm 배포가 필요 없습니다. 이 저장소에 release PR을 만들지 않습니다.
 - 그 대신 위젯 배포 파이프라인에서 init smoke를 돌립니다. test 환경에 배포한 `/v3/standard`를 이 로더로 불러 `loadP3(...)`가 `P3Sdk`를 돌려주고 `embeddedPay(...)` 초기화가 되는지 확인한 뒤 live로 올립니다.
-- 위젯 변경으로 공개 타입(`/v3/standard.d.ts`)이 바뀌면 이 저장소의 `check:types-sync`가 실패합니다. 이때는 `types/standard.d.ts`를 맞추는 기능 PR과 release PR로 npm 버전을 냅니다.
+- 위젯 변경으로 공개 타입(`/v3/standard.d.ts`)이 바뀌면 이 저장소의 `check:types-sync`가 실패합니다. PR 검사(`loader-check`)는 test·live 두 환경을 비교해 경고만 남기고, release PR의 `publish.yml`은 live와 다르면 배포를 멈춥니다.
+  - 위젯이 test에 배포되면 `types/standard.d.ts`를 test에 맞추는 기능 PR을 올립니다. 위젯이 운영에 반영되기 전까지 이 PR의 live 경고는 정상입니다.
+  - 위젯이 운영에 반영된 뒤 release PR로 npm 버전을 냅니다. 그 전에는 live와 달라 배포가 막힙니다.
 - `/v3`의 하위 호환을 깨는 변경은 3.x에 넣지 않습니다.
 
 ## 배포 전 점검
@@ -171,7 +173,7 @@ release PR을 머지하기 전에 리뷰어와 작성자가 확인합니다.
 - [ ] 올릴 버전이 레지스트리에 없는지: `npm view @point3/payment-sdk@<버전> version`이 비어 있어야 함
 - [ ] `package.json`과 `package-lock.json`의 버전이 같고, release PR diff가 두 파일의 `version` 줄뿐인지
 - [ ] prerelease면 `latest`가 아닌 tag로 나가는지
-- [ ] `npm run check:types-sync`, `npm run check:package`가 로컬에서도 통과하는지
+- [ ] `npm run check:types-sync -- --env live`, `npm run check:package`가 로컬에서도 통과하는지
 - [ ] 불러오는 `/v3/standard`가 test·live에 배포되어 있는지
 - [ ] release note가 직전 배포 이후 머지된 전체 내용을 담는지
 

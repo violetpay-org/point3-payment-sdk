@@ -41,8 +41,12 @@ jobs:
       - name: 패키지 검사
         run: npm run check:package
 
-      # 결과가 PR 내용이 아니라 test 환경 위젯 배포 상태에 따라 바뀌므로 필수 검사를 막지 않는다.
+      # 결과가 PR 내용이 아니라 위젯 배포 상태에 따라 바뀌므로 PR을 막지 않고 경고만 남긴다.
+      # SDK 타입 변경은 test에 먼저 배포되므로, 사본을 맞추는 PR은 SDK 운영 반영 전까지 live 경고가 나는 것이 정상이다.
+      # 배포 시점의 live 비교는 publish.yml verify가 필수로 한다.
       # 패키지 검사의 prepack build가 남긴 dist를 비교하므로 그 뒤에 둔다.
-      - name: 공개 타입 동기화 확인(참고용)
-        continue-on-error: true
-        run: npm run check:types-sync
+      - name: 공개 타입 동기화 확인(test, 경고만)
+        run: npm run check:types-sync -- --env test || echo "::warning title=check:types-sync(test)::공개 타입이 test 환경 SDK와 다릅니다"
+
+      - name: 공개 타입 동기화 확인(live, 경고만)
+        run: npm run check:types-sync -- --env live || echo "::warning title=check:types-sync(live)::공개 타입이 live 환경 SDK와 다릅니다. 이대로는 release가 막힙니다"
