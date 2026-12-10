@@ -1,0 +1,47 @@
+name: 로더 버그
+description: "@point3/payment-sdk 패키지(SDK를 불러오는 로더)의 버그를 알려 주세요."
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        이 저장소는 브라우저에서 point3 SDK를 불러오는 얇은 로더만 다룹니다. 로더 버그로 보이는 문제만 올려 주세요.
+
+        연동 방법, 결제창 동작, 오류 코드, 가맹점 설정 문의는 [point3 가맹점 문의 디스코드](https://discord.com/invite/HtqTQJBuhX)로 보내 주세요.
+        보안 문제는 이슈로 올리지 말고 [비공개로 신고](https://github.com/violetpay-org/point3-payment-sdk/security/advisories/new)해 주세요.
+
+        시크릿 키, 토큰, 결제자 개인정보는 적지 마세요.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 무슨 일이 있었나요?
+      description: 하려던 일과 실제로 일어난 일을 적어 주세요. 콘솔 오류가 있으면 함께 붙여 주세요.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 패키지 버전
+      placeholder: 3.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: environment 옵션
+      options:
+        - test
+        - live
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: 실행 환경
+      description: 브라우저·OS 버전, 번들러나 프레임워크
+      placeholder: Chrome 131 on macOS 15, Vite 7
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 방법
+      description: 재현 코드나 실행 가능한 예제 주소가 있으면 적어 주세요.
