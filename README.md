@@ -60,3 +60,7 @@ TypeScript 타입이 함께 들어 있습니다(ESM·CommonJS 모두). `P3Sdk`, 
 ## 문서
 
 연동 방법과 오류 코드는 [point3 연동 문서](https://docs.point3.io)를 보세요.
+
+## 기여
+
+브랜치, 리뷰, 배포 절차는 [CONTRIBUTING.md](https://github.com/violetpay-org/point3-payment-sdk/blob/main/CONTRIBUTING.md)를 보세요.

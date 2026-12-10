@@ -1,0 +1,48 @@
+# job 이름 loader-check는 main ruleset의 필수 상태 검사 이름이므로 바꾸지 않는다.
+name: pr-check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  loader-check:
+    name: loader-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node 24 설정
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: 타입 검사
+        run: npm run typecheck
+
+      - name: 테스트
+        run: npm test
+
+      - name: 패키지 검사
+        run: npm run check:package
+
+      # 결과가 PR 내용이 아니라 test 환경 위젯 배포 상태에 따라 바뀌므로 필수 검사를 막지 않는다.
+      # 패키지 검사의 prepack build가 남긴 dist를 비교하므로 그 뒤에 둔다.
+      - name: 공개 타입 동기화 확인(참고용)
+        continue-on-error: true
+        run: npm run check:types-sync
