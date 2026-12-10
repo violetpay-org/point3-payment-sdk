@@ -1,8 +1,11 @@
 // npm pack 결과물을 임시 소비자에 풀어 실제로 불러 본다.
 // 파일 목록·package.json 필드·공개 타입 사본·JS 주석 없음, Node ESM·CJS import, TypeScript node16·bundler(strict, skipLibCheck false).
 // publish·로그인·레지스트리 접근은 하지 않는다. 하나라도 어긋나면 0이 아닌 코드로 끝난다.
+// 인자로 .tgz 경로를 주면(`npm run check:package -- /path/sdk.tgz`) 검사를 모두 통과했을 때만 검사한 아카이브를 바이트 그대로 그 경로에 남긴다.
+// 이미 있는 파일은 덮어쓰지 않는다. 인자가 없으면 아무것도 남기지 않는다.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { constants, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -43,16 +46,59 @@ const countComments = (source) => {
   return count
 }
 
+const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+
+/** 남길 아카이브 경로. 인자가 없으면 null. 상대 경로는 npm을 부른 위치(INIT_CWD) 기준이다. */
+const resolveOutput = (args) => {
+  if (args.length === 0) return null
+  const [arg] = args
+  if (args.length > 1 || arg.startsWith('-') || !arg.endsWith('.tgz')) {
+    throw new Error(`인자는 .tgz 경로 하나만 받는다: ${args.join(' ')}`)
+  }
+  const output = path.resolve(process.env.INIT_CWD ?? process.cwd(), arg)
+  if (existsSync(output)) throw new Error(`이미 있는 파일은 덮어쓰지 않는다: ${output}`)
+  if (!statSync(path.dirname(output), { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`아카이브를 남길 디렉터리가 없다: ${path.dirname(output)}`)
+  }
+  return output
+}
+
+let output
+try {
+  output = resolveOutput(process.argv.slice(2))
+} catch (error) {
+  console.error(`check:package 실패 1건\n- ${error.message}`)
+  process.exit(1)
+}
+
+/** 검사한 tarball을 output에 바이트 그대로 남긴다. 같은 디렉터리 임시 파일에 복사·확인한 뒤 link로 옮겨 기존 파일을 덮어쓰지 않는다. */
+const keepArchive = (tarball, digest) => {
+  const staging = path.join(path.dirname(output), `.${path.basename(output)}.${process.pid}.tmp`)
+  try {
+    copyFileSync(tarball, staging, constants.COPYFILE_EXCL)
+    if (sha256(staging) !== digest) throw new Error('복사한 아카이브가 검사한 아카이브와 다르다')
+    linkSync(staging, output)
+  } catch (error) {
+    failures.push(`아카이브를 ${output}에 남기지 못했다: ${error.message}`)
+  } finally {
+    rmSync(staging, { force: true })
+  }
+}
+
 const work = mkdtempSync(path.join(tmpdir(), 'point3-payment-sdk-check-'))
 try {
   // 1. pack(prepack이 build를 돌린다). prepack 출력이 JSON 앞에 섞일 수 있으므로 JSON 배열 시작부터 읽는다.
   const packOutput = run('npm', ['pack', '--json', '--pack-destination', work], { cwd: root })
   const [packed] = JSON.parse(packOutput.slice(packOutput.indexOf('[\n')))
+  const tarball = path.join(work, packed.filename)
+  const digest = sha256(tarball)
   const files = packed.files.map((file) => file.path).sort()
   check(JSON.stringify(files) === JSON.stringify(EXPECTED_FILES), `pack 파일 목록이 다르다: ${files.join(', ')}`)
 
   // 2. package.json 필드
   const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+  check(packed.name === manifest.name, `pack name이 원본과 다르다: ${packed.name}`)
+  check(packed.version === manifest.version, `pack version이 원본과 다르다: ${packed.version}`)
   check(manifest.name === '@point3/payment-sdk', `name이 다르다: ${manifest.name}`)
   check(!('private' in manifest), 'private가 있다')
   check(manifest.repository?.url === REPOSITORY_URL, `repository.url이 다르다: ${manifest.repository?.url}`)
@@ -74,8 +120,11 @@ try {
   const consumer = path.join(work, 'consumer')
   const installed = path.join(consumer, 'node_modules/@point3')
   mkdirSync(installed, { recursive: true })
-  run('tar', ['-xzf', path.join(work, packed.filename), '-C', work])
+  run('tar', ['-xzf', tarball, '-C', work])
   renameSync(path.join(work, 'package'), path.join(installed, 'payment-sdk'))
+  const archived = JSON.parse(readFileSync(path.join(installed, 'payment-sdk/package.json'), 'utf8'))
+  check(archived.name === manifest.name, `아카이브 name이 원본과 다르다: ${archived.name}`)
+  check(archived.version === manifest.version, `아카이브 version이 원본과 다르다: ${archived.version}`)
   writeFileSync(path.join(consumer, 'package.json'), '{ "name": "consumer", "private": true, "type": "module" }\n')
 
   // 5. Node ESM·CJS: 함수이고 브라우저가 아니므로 null을 돌려준다.
@@ -146,9 +195,16 @@ export const run = async (): Promise<void> => {
     }
   }
 
+  // 7. 통과했을 때만, 검사 중 바뀌지 않은 아카이브를 남긴다.
+  if (failures.length === 0 && output) {
+    check(sha256(tarball) === digest, '검사 중 아카이브가 바뀌었다')
+    if (failures.length === 0) keepArchive(tarball, digest)
+  }
+
   if (failures.length === 0) {
     console.log(`check:package 통과: ${packed.filename} 파일 ${files.length}개, JS 주석 0, ESM·CJS null, TypeScript node16·bundler`)
     console.log(`- ${files.join('\n- ')}`)
+    if (output) console.log(`아카이브: ${output} (sha256 ${digest})`)
   }
 } finally {
   rmSync(work, { recursive: true, force: true })
