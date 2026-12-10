@@ -2,10 +2,11 @@ import type { P3Factory, P3Sdk } from './standard.js'
 
 export type { P3EmbeddedPay, P3EmbeddedPayOptions, P3EmbeddedPayPaymentRequest, P3Factory, P3Sdk } from './standard.js'
 
+/** 가맹점은 `'live'`를 쓴다. `'test'`는 point3 내부 확인용이라 가맹점 아이디로는 동작하지 않는다. */
 export type P3Environment = 'test' | 'live'
 
 export interface LoadP3Options {
-  /** 연결할 point3 환경. 기본값이 없어 반드시 정한다. */
+  /** 연결할 point3 환경. 기본값이 없어 반드시 정한다. 가맹점은 `'live'`를 넣는다(`'test'`는 point3 내부 확인용). */
   environment: P3Environment
 }
 
@@ -20,7 +21,7 @@ const REQUIRED_METHOD = 'embeddedPay'
 /** 로더가 넣은 script 표시. SDK 번들은 이 속성이 없을 때만 "기존 결제창 SDK와 같은 페이지" 경고를 낸다. */
 const LOADER_ATTRIBUTE = 'data-point3-loader'
 
-/** 로더 자체 오류는 `code` 없는 Error다. 가맹점 입력값(clientKey 등)은 싣지 않는다. */
+/** 로더 자체 오류는 `code` 없는 Error다. 가맹점 입력값(clientId 등)은 싣지 않는다. */
 const LOADER_ERRORS = {
   environment: "[point3 SDK] loadP3의 environment는 'test' 또는 'live'여야 합니다.",
   noParent: '[point3 SDK] SDK 스크립트를 넣을 document.head 또는 document.body가 없습니다.',
@@ -67,14 +68,15 @@ const injectScript = (environment: P3Environment): Promise<unknown> => {
 }
 
 /**
- * 요청한 환경의 point3 임베디드 페이 SDK를 불러와 `P3(clientKey)` 결과를 돌려준다.
+ * 요청한 환경의 point3 임베디드 페이 SDK를 불러와 `P3(clientId)` 결과를 돌려준다.
+ * - clientId는 point3에서 발급받은 `client-...` 형식의 가맹점 아이디다.
  * - 브라우저가 아니면(SSR) 아무것도 검사하지 않고 null이다.
  * - 페이지에 그 환경 SDK가 이미 있으면 그것을 쓰고, 없으면 그 환경 `/v3/standard` script를 하나 넣는다.
  *   전역(`window.P3`, 기존 결제창 SDK의 전역)은 보지도 바꾸지도 않으므로 기존 결제창 SDK와 같은 페이지에서도 쓸 수 있다.
  *   로더가 넣은 script에는 `data-point3-loader`가 있어, 기존 결제창 SDK가 있으면 SDK는 `P3`를 만들지 않고 경고도 하지 않는다.
- * - clientKey 형식은 SDK가 검사해 `code`가 있는 오류로 reject한다.
+ * - clientId 형식은 SDK가 검사해 `code`가 있는 오류로 reject한다.
  */
-export const loadP3 = async (clientKey: string, options: LoadP3Options): Promise<P3Sdk | null> => {
+export const loadP3 = async (clientId: string, options: LoadP3Options): Promise<P3Sdk | null> => {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null
 
   const environment = options?.environment
@@ -84,7 +86,7 @@ export const loadP3 = async (clientKey: string, options: LoadP3Options): Promise
 
   const factory = readFactory(environment) ?? (await injectScript(environment))
   if (typeof factory !== 'function') throw new Error(LOADER_ERRORS.incompatible)
-  const sdk: unknown = (factory as P3Factory)(clientKey)
+  const sdk: unknown = (factory as P3Factory)(clientId)
   if (typeof sdk !== 'object' || sdk === null || typeof (sdk as Record<string, unknown>)[REQUIRED_METHOD] !== 'function') {
     throw new Error(LOADER_ERRORS.incompatible)
   }

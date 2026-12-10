@@ -13,7 +13,7 @@ npm install @point3/payment-sdk
 ```typescript
 import { loadP3 } from '@point3/payment-sdk'
 
-const point3 = await loadP3('client-...', { environment: 'test' })
+const point3 = await loadP3('client-...', { environment: 'live' })
 
 if (point3) {
   const embeddedPay = point3.embeddedPay({
@@ -25,11 +25,12 @@ if (point3) {
 }
 ```
 
-- `environment`는 필수입니다. 개발·검증에는 `'test'`, 운영에는 `'live'`를 넣습니다. 기본값이 없어 다른 환경으로 연결되지 않습니다.
+- 첫 인자 `clientId`에는 point3에서 발급받은 `client-...` 형식의 가맹점 아이디를 넣습니다.
+- `environment`에는 `'live'`를 넣어 주세요. 기본값이 없어 반드시 지정합니다. `'test'`는 point3 내부 확인용이라 가맹점 아이디로는 동작하지 않습니다.
 - 브라우저가 아닌 곳(서버 렌더링 등)에서 부르면 아무것도 불러오지 않고 `null`을 돌려줍니다. 브라우저에서 다시 부르세요.
 - 페이지에 같은 환경 SDK가 이미 있으면 다시 불러오지 않습니다. 동시에 여러 번 불러도 스크립트는 하나만 넣습니다.
 - 스크립트를 불러오지 못하면 `Error`로 reject합니다. 다음 호출이 다시 시도합니다.
-- 클라이언트 키 형식이 맞지 않으면 SDK가 `code: 'INVALID_CLIENT_KEY'`인 오류로 reject합니다. 그 밖의 오류 `code`는 연동 문서를 따릅니다.
+- `clientId` 형식이 맞지 않으면 SDK가 `code: 'INVALID_CLIENT_KEY'`인 오류로 reject합니다. 그 밖의 오류 `code`는 연동 문서를 따릅니다.
 
 ## 기존 결제창 SDK와 같은 페이지
 
@@ -42,12 +43,12 @@ if (point3) {
 
 ## CSP
 
-Content-Security-Policy를 쓰면 환경의 point3 주소를 허용해야 합니다.
+Content-Security-Policy를 쓰면 point3 주소를 허용해야 합니다.
 
-| 지시어 | test | live |
-| --- | --- | --- |
-| `script-src` | `https://widget.test.point3.io` | `https://widget.point3.io` |
-| `frame-src` | `https://widget.test.point3.io` | `https://widget.point3.io` |
+| 지시어 | 주소 |
+| --- | --- |
+| `script-src` | `https://widget.point3.io` |
+| `frame-src` | `https://widget.point3.io` |
 
 ## 타입
 
@@ -55,7 +56,7 @@ TypeScript 타입이 함께 들어 있습니다(ESM·CommonJS 모두). `P3Sdk`, 
 
 ## 버전
 
-패키지 3.x는 `https://widget.point3.io/v3/standard`(test는 `https://widget.test.point3.io/v3/standard`)를 불러옵니다. 불러오는 SDK는 point3가 배포하며, 같은 major 안에서는 하위 호환 변경만 합니다.
+패키지 3.x는 `https://widget.point3.io/v3/standard`를 불러옵니다. 불러오는 SDK는 point3가 배포하며, 같은 major 안에서는 하위 호환 변경만 합니다.
 
 ## 문서
 
