@@ -1,0 +1,179 @@
+# Publishes @point3/payment-sdk when a same-repo `release/X.Y.Z` PR is merged into main (see CONTRIBUTING.md).
+# verify:  unprivileged (contents: read). Checks out the exact merge SHA, checks branch/manifest/lock agree on a
+#          stable version, runs npm ci/typecheck/test/check:package and uploads the single tested tarball + sha256.
+# publish: isolated (id-token: write only, environment npm-production). No checkout, no project code, no tokens:
+#          verifies the archive, re-checks the registry, publishes that exact file via OIDC trusted publishing.
+# Bootstrap: trusted publishing needs the package to exist. If the registry answers 404 this workflow fails;
+#            follow CONTRIBUTING.md "패키지 이름이 아직 등록되지 않았을 때" (manual 2FA publish). Never add npm tokens.
+# Settings (not in this file): environment npm-production allows only `main`; npm trusted publisher =
+#   violetpay-org / point3-payment-sdk / publish.yml / npm-production with `npm publish` allowed.
+name: publish
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PKG: '@point3/payment-sdk'
+  REGISTRY: https://registry.npmjs.org/
+
+jobs:
+  verify:
+    # Cheap skip for every other closed PR; all remaining invariants fail loudly in the gate step.
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - name: Gate event (untrusted values only via env)
+        id: gate
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -u
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]] || fail 'head branch is not in this repository'
+          [[ "$BASE_REF" == main && "$GITHUB_REF" == refs/heads/main ]] || fail 'not merged into main'
+          [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$MERGE_SHA" ]] || fail 'run SHA is not the merge commit'
+          re='^release/(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$'
+          [[ "$HEAD_REF" =~ $re ]] || fail 'head branch is not release/X.Y.Z (stable)'
+          version="${HEAD_REF#release/}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify merge commit and manifest/lock
+        env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$MERGE_SHA" ]] || { echo '::error::checkout is not the merge commit'; exit 1; }
+          git merge-base --is-ancestor "$MERGE_SHA" refs/remotes/origin/main || { echo '::error::merge commit is not on main'; exit 1; }
+          node -e '
+          const fs = require("fs"), { PKG, VERSION } = process.env
+          const p = JSON.parse(fs.readFileSync("package.json", "utf8")), l = JSON.parse(fs.readFileSync("package-lock.json", "utf8"))
+          const pairs = [[p.name, p.version], [l.name, l.version], [l.packages?.[""]?.name, l.packages?.[""]?.version]]
+          if (!pairs.every(([n, v]) => n === PKG && v === VERSION)) { console.error("::error::package.json/package-lock.json name or version differ from the release branch"); process.exit(1) }'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+
+      - &registry-gate
+        name: Registry gate (fail closed, no obsolete latest)
+        run: |
+          node --input-type=module -e '
+          const { PKG, VERSION, REGISTRY } = process.env
+          const fail = (m) => { console.error(`::error::${m}`); process.exit(1) }
+          const res = await fetch(new URL(PKG.replace("/", "%2f"), REGISTRY), { headers: { accept: "application/json", "cache-control": "no-cache" }, signal: AbortSignal.timeout(30000) })
+          if (res.status === 404) fail(`${PKG} is not on the registry: bootstrap it once by hand per CONTRIBUTING.md (no tokens in CI)`)
+          if (!res.ok) fail(`registry answered HTTP ${res.status}`)
+          const doc = await res.json(), latest = doc["dist-tags"]?.latest
+          if (doc.versions?.[VERSION] || doc.time?.[VERSION]) fail(`${PKG}@${VERSION} was already published`)
+          const m = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.exec(latest ?? "")
+          if (!m) fail("latest dist-tag is missing or not semver")
+          const d = VERSION.split(".").map((n, i) => Number(n) - Number(m[i + 1])).find((n) => n !== 0) ?? 0
+          if (d < 0 || (d === 0 && !m[4])) fail(`${VERSION} is not newer than latest ${latest}`)
+          console.log(`registry ok: latest ${latest} -> ${VERSION}`)'
+
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:package -- "$RUNNER_TEMP/sdk.tgz"
+
+      - name: Hash tested tarball
+        id: pack
+        run: |
+          [[ -f "$RUNNER_TEMP/sdk.tgz" && ! -L "$RUNNER_TEMP/sdk.tgz" ]] || { echo '::error::check:package left no tarball'; exit 1; }
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/sdk.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-tarball
+          path: ${{ runner.temp }}/sdk.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm-production
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      SHA256: ${{ needs.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-tarball
+          path: ${{ runner.temp }}/release
+
+      - name: Verify archive identity and npm CLI
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          set -u
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA256" =~ ^[0-9a-f]{64}$ ]] || fail 'bad verify outputs'
+          [[ "$(find . -mindepth 1)" == ./sdk.tgz && -f sdk.tgz && ! -L sdk.tgz ]] || fail 'artifact is not exactly sdk.tgz'
+          echo "$SHA256  sdk.tgz" | sha256sum --check --strict --quiet || fail 'sha256 differs from the tested tarball'
+          tar -tzf sdk.tgz | awk '!/^package\// || /(^|\/)\.\.(\/|$)/ { bad = 1 } END { exit bad }' || fail 'unexpected archive paths'
+          tar -xzOf sdk.tgz package/package.json | node -e '
+          const m = JSON.parse(require("fs").readFileSync(0, "utf8")), e = process.env
+          const bad = Object.entries({ name: m.name === e.PKG, version: m.version === e.VERSION, private: !("private" in m),
+            "repository.url": m.repository?.url === `git+https://github.com/${e.GITHUB_REPOSITORY}.git`,
+            publishConfig: JSON.stringify(m.publishConfig) === "{\"access\":\"public\"}" }).filter(([, ok]) => !ok).map(([k]) => k)
+          if (bad.length) { console.error(`::error::archived package.json mismatch: ${bad.join(", ")}`); process.exit(1) }'
+          npm_version="$(npm --version)"
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$npm_version" \
+            || fail 'npm CLI lacks OIDC trusted publishing (needs >= 11.5.1)'
+
+      - *registry-gate
+
+      - name: Publish tested tarball (OIDC)
+        working-directory: ${{ runner.temp }}/release
+        run: npm publish "$PWD/sdk.tgz" --access public --tag latest --ignore-scripts --registry "$REGISTRY"
+
+      - name: Confirm registry serves this tarball as latest
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          node --input-type=module -e '
+          import { createHash } from "node:crypto"
+          import { readFileSync } from "node:fs"
+          const { PKG, VERSION, REGISTRY } = process.env
+          const integrity = "sha512-" + createHash("sha512").update(readFileSync("sdk.tgz")).digest("base64")
+          for (let i = 0; i < 12; i++) {
+            const res = await fetch(new URL(PKG.replace("/", "%2f"), REGISTRY), { headers: { accept: "application/json", "cache-control": "no-cache" }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+            const doc = res?.ok ? await res.json().catch(() => null) : null
+            if (doc?.["dist-tags"]?.latest === VERSION && doc.versions?.[VERSION]?.dist?.integrity === integrity) { console.log(`${PKG}@${VERSION} is latest (${integrity})`); process.exit(0) }
+            await new Promise((r) => setTimeout(r, 10000))
+          }
+          console.error(`::error::registry does not show ${PKG}@${VERSION} as latest with the published integrity`); process.exit(1)'
