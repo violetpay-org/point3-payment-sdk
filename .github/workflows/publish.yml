@@ -99,6 +99,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run check:package -- "$RUNNER_TEMP/sdk.tgz"
+      # npm users get the live SDK. Never publish types that differ from live /v3/standard.d.ts.
+      # Compares types/ and the dist/ left by check:package's prepack build.
+      - run: npm run check:types-sync -- --env live
 
       - name: Hash tested tarball
         id: pack

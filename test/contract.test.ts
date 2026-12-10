@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SDK_TYPES_URLS } from '../scripts/check-types-sync.mjs'
 import { CLIENT_KEY, MARKERS, URLS, createPage, loadLoader } from './fakePage'
 
 /**
@@ -34,6 +35,10 @@ describe('SDK와의 약속', () => {
       test: 'https://widget.test.point3.io/v3/standard',
       live: 'https://widget.point3.io/v3/standard'
     })
+  })
+
+  it('1. 타입 동기화 검사는 로더가 부르는 주소의 .d.ts와 비교한다', () => {
+    expect(SDK_TYPES_URLS).toEqual({ test: `${URLS.test}.d.ts`, live: `${URLS.live}.d.ts` })
   })
 
   it.each(['test', 'live'] as const)(
