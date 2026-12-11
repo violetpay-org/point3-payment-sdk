@@ -1,6 +1,6 @@
 {
   "name": "@point3/payment-sdk",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "point3 임베디드 페이 SDK 로더",
   "license": "MIT",
   "homepage": "https://docs.point3.io",
