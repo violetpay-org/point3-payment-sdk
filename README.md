@@ -52,7 +52,7 @@ Content-Security-Policy를 쓰면 point3 주소를 허용해야 합니다.
 
 ## 타입
 
-TypeScript 타입이 함께 들어 있습니다(ESM·CommonJS 모두). `P3Sdk`, `P3EmbeddedPay`, `P3EmbeddedPayOptions`, `P3EmbeddedPayPaymentRequest`를 `import type`으로 쓸 수 있습니다.
+TypeScript 타입이 함께 들어 있습니다(ESM·CommonJS 모두). `P3Sdk`, `P3EmbeddedPay`, `P3EmbeddedPayOptions`, `P3EmbeddedPayAppearance`, `P3EmbeddedPayPaymentRequest`를 `import type`으로 쓸 수 있습니다.
 
 ## 버전
 
