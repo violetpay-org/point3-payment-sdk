@@ -1,6 +1,6 @@
 # 기여 안내
 
-이 저장소는 `@point3/payment-sdk` 패키지 하나만 다룹니다. 패키지는 브라우저에서 `https://widget.point3.io/v3/standard`(test는 `https://widget.test.point3.io/v3/standard`)를 불러오는 로더입니다. 패키지 3.x는 `/v3/standard`에 묶이며, 현재 버전은 `3.0.0-rc.1`입니다.
+이 저장소는 `@point3/payment-sdk` 패키지 하나만 다룹니다. 패키지는 브라우저에서 `https://widget.point3.io/v3/standard`(test는 `https://widget.test.point3.io/v3/standard`)를 불러오는 로더입니다. 패키지 3.x는 `/v3/standard`에 묶이며, 현재 버전은 `package.json`의 `version`입니다.
 
 > 이 문서의 저장소 ruleset, GitHub environment, npm 패키지 설정은 이 절차가 요구하는 **목표 상태**입니다. 이 문서는 그 설정이 이미 적용되었다고 보장하지 않습니다. 배포 전에 관리자가 [배포 전 점검](#배포-전-점검)으로 직접 확인합니다. `.github/workflows/pr-check.yml`과 `.github/workflows/publish.yml`은 이 문서의 절차를 따르도록 만듭니다.
 
@@ -75,7 +75,7 @@ release PR 본문에 release note를 씁니다. npm에 나가는 tarball은 그 
 
 ```bash
 # 직전 배포 버전이 레지스트리에 있으면, 배포본과 현재 main을 비교합니다.
-npm diff --diff=@point3/payment-sdk@3.0.0-rc.1 --diff=.
+npm diff --diff=@point3/payment-sdk@latest --diff=.
 
 # 직전 release PR 머지 커밋 이후 main에 들어온 PR 목록
 git log --oneline -- package.json          # 직전 버전 변경 커밋 찾기
@@ -130,7 +130,7 @@ npm 패키지 trusted publisher (목표 상태):
 
 ### GitHub environment `npm-production` (목표 상태)
 
-- Deployment branches: `main`만 허용합니다.
+- Deployment branches: 제한하지 않습니다. 배포 job은 release PR의 `pull_request`(closed) 이벤트로 실행되고, 이때 배포 대상 ref가 `refs/pull/<번호>/merge`라 `main`만 허용하면 배포가 거절됩니다. 대신 `publish.yml`의 verify가 머지 여부, 같은 저장소의 `release/X.Y.Z` 브랜치, 머지 커밋이 `main`에 있는지를 확인합니다.
 - Required reviewers: 두지 않습니다. 승인은 release PR의 독립 승인 한 번이며, 배포 단계에서 두 번째 승인을 받지 않습니다.
 - environment secret에 npm 토큰을 두지 않습니다.
 
@@ -168,7 +168,7 @@ npm view @point3/payment-sdk versions --json   # 읽기 전용
 release PR을 머지하기 전에 리뷰어와 작성자가 확인합니다.
 
 - [ ] `main` ruleset이 위 표대로인지(독립 승인, stale approval 해제, 최신 상태, `loader-check`, bypass 없음)
-- [ ] `npm-production` environment가 `main`만 허용하고 required reviewer가 없는지
+- [ ] `npm-production` environment에 배포 브랜치 제한과 required reviewer가 없는지
 - [ ] trusted publisher가 `violetpay-org` / `point3-payment-sdk` / `publish.yml` / `npm-production` / `npm publish` 허용인지(이름이 등록되지 않았으면 [최초 1회](#패키지-이름이-아직-등록되지-않았을-때최초-1회))
 - [ ] 올릴 버전이 레지스트리에 없는지: `npm view @point3/payment-sdk@<버전> version`이 비어 있어야 함
 - [ ] `package.json`과 `package-lock.json`의 버전이 같고, release PR diff가 두 파일의 `version` 줄뿐인지

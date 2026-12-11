@@ -5,7 +5,8 @@
 #          verifies the archive, re-checks the registry, publishes that exact file via OIDC trusted publishing.
 # Bootstrap: trusted publishing needs the package to exist. If the registry answers 404 this workflow fails;
 #            follow CONTRIBUTING.md "패키지 이름이 아직 등록되지 않았을 때" (manual 2FA publish). Never add npm tokens.
-# Settings (not in this file): environment npm-production allows only `main`; npm trusted publisher =
+# Settings (not in this file): environment npm-production has no deployment-branch restriction (this pull_request
+#   run deploys from refs/pull/N/merge, so a `main`-only rule rejects it; verify gates the merge instead); npm trusted publisher =
 #   violetpay-org / point3-payment-sdk / publish.yml / npm-production with `npm publish` allowed.
 name: publish
 

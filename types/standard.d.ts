@@ -1,7 +1,7 @@
 /**
  * point3 임베디드 페이 SDK 공개 타입.
  *
- * - 스크립트 태그: `<script src="https://widget.point3.io/v3/standard">`(test는 `https://widget.test.point3.io/v3/standard`)로
+ * - 스크립트 태그: `<script src="https://widget.point3.io/v3/standard">`로
  *   불러온 전역 `P3`의 타입이다. 이 파일을 내려받아 tsconfig `include`에 넣거나
  *   `/// <reference path="..." />`로 참조하면 전역 `P3`·`window.P3`가 타입 검사된다.
  * - npm 패키지: 같은 타입을 패키지가 함께 내보낸다. 패키지 타입에는 전역 선언이 없다.
@@ -44,13 +44,13 @@ export interface P3EmbeddedPay {
   requestPayment(request: P3EmbeddedPayPaymentRequest): Promise<void>
 }
 
-/** `P3(clientKey)`가 돌려주는 객체. */
+/** `P3(clientId)`가 돌려주는 객체. */
 export interface P3Sdk {
   embeddedPay(options: P3EmbeddedPayOptions): P3EmbeddedPay
 }
 
 export interface P3Factory {
-  (clientKey: string): P3Sdk
+  (clientId: string): P3Sdk
 }
 
 // script-global:start
