@@ -1,6 +1,13 @@
 import type { P3Factory, P3Sdk } from './standard.js'
 
-export type { P3EmbeddedPay, P3EmbeddedPayOptions, P3EmbeddedPayPaymentRequest, P3Factory, P3Sdk } from './standard.js'
+export type {
+  P3EmbeddedPay,
+  P3EmbeddedPayAppearance,
+  P3EmbeddedPayOptions,
+  P3EmbeddedPayPaymentRequest,
+  P3Factory,
+  P3Sdk
+} from './standard.js'
 
 /** 가맹점은 `'live'`를 쓴다. `'test'`는 point3 내부 확인용이라 가맹점 아이디로는 동작하지 않는다. */
 export type P3Environment = 'test' | 'live'
