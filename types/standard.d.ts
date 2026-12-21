@@ -10,7 +10,16 @@
  * 내려받은 파일은 자동으로 갱신되지 않으니 새 기능을 쓸 때 다시 내려받는다.
  */
 
-/** `embeddedPay()` 초기화 옵션. 두 값은 초기화 시점에 고정된다. */
+/** 등록창과 결제창의 표시 설정. 초기화 시점에 고정된다. */
+export interface P3EmbeddedPayAppearance {
+  /**
+   * 색 모드. 생략하거나 `'system'`이면 결제자 기기 설정을 따르고 설정을 바꾸면 바로 반영된다. `'light'`·`'dark'`는
+   * 기기 설정과 상관없이 고정한다. 그 밖의 값은 거절하지 않고 콘솔 경고 뒤 `'system'`으로 표시한다. 색 지정은 지원하지 않는다.
+   */
+  theme?: 'light' | 'dark' | 'system'
+}
+
+/** `embeddedPay()` 초기화 옵션. 모든 값은 초기화 시점에 고정된다. */
 export interface P3EmbeddedPayOptions {
   /** 가맹점 회원 ID 또는 `payer:`로 시작하는 point3 결제자 ID. 공백 없는 출력 가능 ASCII 1~255자. */
   customerKey: string
@@ -19,6 +28,8 @@ export interface P3EmbeddedPayOptions {
    * 타입은 선택이지만 customerKey가 가맹점 회원 ID이면 실행 시 필수다.
    */
   redirectUrl?: string
+  /** 등록창(`addPaymentMethod()`)과 결제창(`requestPayment()`)의 표시 설정. 생략하면 기기 설정을 따른다. */
+  appearance?: P3EmbeddedPayAppearance
 }
 
 /**
