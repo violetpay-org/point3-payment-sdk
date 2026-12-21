@@ -174,10 +174,12 @@ jobs:
           import { readFileSync } from "node:fs"
           const { PKG, VERSION, REGISTRY } = process.env
           const integrity = "sha512-" + createHash("sha512").update(readFileSync("sdk.tgz")).digest("base64")
-          for (let i = 0; i < 12; i++) {
+          // npm은 publish 직후 latest·integrity 반영이 2분을 넘기기도 한다(3.0.3: 시간 초과 4초 뒤 반영). 최대 5분 기다린다.
+          const deadline = Date.now() + 5 * 60 * 1000
+          while (Date.now() < deadline) {
             const res = await fetch(new URL(PKG.replace("/", "%2f"), REGISTRY), { headers: { accept: "application/json", "cache-control": "no-cache" }, signal: AbortSignal.timeout(30000) }).catch(() => null)
             const doc = res?.ok ? await res.json().catch(() => null) : null
             if (doc?.["dist-tags"]?.latest === VERSION && doc.versions?.[VERSION]?.dist?.integrity === integrity) { console.log(`${PKG}@${VERSION} is latest (${integrity})`); process.exit(0) }
             await new Promise((r) => setTimeout(r, 10000))
           }
-          console.error(`::error::registry does not show ${PKG}@${VERSION} as latest with the published integrity`); process.exit(1)'
+          console.error(`::error::registry does not show ${PKG}@${VERSION} as latest with the published integrity after 5 minutes`); process.exit(1)'
